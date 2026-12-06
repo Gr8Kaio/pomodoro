@@ -36,10 +36,19 @@
   .ctl svg { width: 45%; height: 45%; fill: currentColor; }
   .head { grid-area: head; } .dial { grid-area: dial; } .seg { grid-area: seg; } .ctl { grid-area: ctl; }
   body { grid-template-areas: "head" "dial" "seg" "ctl"; }
+  .info { grid-area: info; display: none; }
   @media (min-aspect-ratio: 13/10) { /* a wide tile: dial on the left, the rest on the right */
-    body { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto auto;
-      grid-template-areas: "dial head" "dial ." "dial seg" "dial ctl"; column-gap: 6vmin; }
+    body { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto auto;
+      grid-template-areas: "dial head" "dial info" "dial ." "dial seg" "dial ctl"; column-gap: 6vmin; }
     .dial { height: auto; width: 100%; max-height: 100%; align-self: center; }
+    .mode { font-size: 7vmin; }
+    .info { display: grid; gap: 1.6vmin; }
+    .itask { font-size: 4.6vmin; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .itask.none { opacity: .6; font-weight: 500; }
+    .istats { display: flex; flex-wrap: wrap; gap: 1.5vmin; }
+    .istats span { font-size: 3.4vmin; padding: .9vmin 2.6vmin; border-radius: 99px; background: rgba(0,0,0,.18); white-space: nowrap; }
+    .read .task, .read .stats { display: none; }
+    .time { font-size: 26cqh; }
   }
   body.off .seg, body.off .ctl, body.off .beads { opacity: .35; pointer-events: none; }
   .beads { padding: 2vmin; margin: -2vmin; border: 0; background: none; border-radius: 99px; }
@@ -61,6 +70,7 @@
     font: 700 4.4vmin system-ui, sans-serif; box-shadow: 0 1vmin 3vmin rgba(0,0,0,.3); }
 </style>
 <div class="head"><div class="mode" id="mode">Pomodoro</div><button class="beads" id="beads" aria-label="Ajustes"></button></div>
+<div class="info"><div class="itask" id="itask"></div><div class="istats" id="istats"></div></div>
 <div class="dial">
   <svg viewBox="0 0 300 300" aria-hidden="true">
     <g id="ticks"></g>
@@ -117,7 +127,7 @@
     document.body.className = (d ? d.mode + (!d.running && d.left < d.total ? ' paused' : '') : 'off') + (open ? ' cfg' : '');
     if (!d) {
       mode.textContent = 'Pomodoro'; time.textContent = '--:--'; task.textContent = 'Sin conexión con la PC';
-      stats.textContent = ''; beads.innerHTML = ''; ring.setAttribute('stroke-dashoffset', C); goIcon.innerHTML = PLAY; return;
+      stats.textContent = ''; beads.innerHTML = ''; itask.textContent = 'Sin conexión con la PC'; istats.innerHTML = ''; ring.setAttribute('stroke-dashoffset', C); goIcon.innerHTML = PLAY; return;
     }
     const left = Math.max(0, d.left - (d.running ? Date.now() - at : 0)), s = Math.ceil(left / 1000);
     time.textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60);
@@ -127,6 +137,11 @@
     beads.innerHTML = Array.from({ length: d.every }, (_, i) => `<span class="bead${i < done ? ' on' : ''}"></span>`).join('');
     task.textContent = d.task || (d.mode === 'work' ? 'Bloque ' + d.block + ' de ' + d.every : 'Respirá un poco');
     stats.textContent = d.focus + ' · ' + d.blocks + ' hoy';
+    itask.textContent = d.task || (d.mode === 'work' ? 'Sin tarea' : 'Respirá un poco');
+    itask.classList.toggle('none', !d.task);
+    istats.innerHTML = (d.mode === 'work' ? `<span>Bloque ${d.block} de ${d.every}</span>` : '') +
+      `<span>${d.running ? 'Termina ' + new Date(Date.now() + left).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+        : d.left < d.total ? 'En pausa' : 'Listo para arrancar'}</span>`;
     goIcon.innerHTML = d.running ? PAUSE : PLAY;
     document.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.m === d.mode));
   }

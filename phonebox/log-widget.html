@@ -23,7 +23,9 @@
   .what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   li.brk .what { color: var(--mute); }
   .dur { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .empty { display: grid; place-items: center; text-align: center; color: var(--mute); font-size: 4vmin; line-height: 1.5; }
+  .empty { display: grid; place-content: center; gap: 2vmin; text-align: center; color: var(--mute); font-size: 3.9vmin; line-height: 1.45; }
+  .empty svg { justify-self: center; width: 12vmin; height: 12vmin; opacity: .5; }
+  body.none ul { display: none; } body:not(.none) .empty { display: none; }
 </style>
 <div class="head"><h1>Hoy</h1><span class="date" id="date"></span></div>
 <div class="stats">
@@ -33,6 +35,7 @@
 </div>
 <div class="strip" id="strip"></div>
 <ul id="list"></ul>
+<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg><div id="msg"></div></div>
 <script>
   // Today's Pomodoro log (pushed as "pomodoro" by phonebox/bridge.pyw, with the page's log and the blocks done from the phone).
   const hm = (t) => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -48,8 +51,9 @@
     // the day from the first block to now, each block where it happened
     const from = Math.min(...log.map((e) => e.start)), span = Math.max(1, Date.now() - from);
     strip.innerHTML = log.map((e) => `<i class="${esc(e.type)}" style="left:${(e.start - from) / span * 100}%;width:${(e.end - e.start) / span * 100}%"></i>`).join('');
-    list.innerHTML = log.length ? log.map((e) => `<li class="${e.type === 'work' ? '' : 'brk'}"><span class="dot ${esc(e.type)}"></span>` +
-      `<span class="when">${hm(e.start)}–${hm(e.end)}</span><span class="what">${esc(e.label)}</span><span class="dur">${esc(e.mins)} min</span></li>`).join('')
-      : `<li class="empty" style="display:grid;border:0;height:100%">${d ? 'Todavía nada hoy.<br>Arrancá un bloque y aparece acá.' : 'Sin conexión con la PC'}</li>`;
+    document.body.classList.toggle('none', !log.length);
+    msg.innerHTML = d ? 'Todavía nada hoy.<br>Arrancá un bloque y aparece acá.' : 'Sin conexión con la PC';
+    list.innerHTML = log.map((e) => `<li class="${e.type === 'work' ? '' : 'brk'}"><span class="dot ${esc(e.type)}"></span>` +
+      `<span class="when">${hm(e.start)}–${hm(e.end)}</span><span class="what">${esc(e.label)}</span><span class="dur">${esc(e.mins)} min</span></li>`).join('');
   });
 </script>
