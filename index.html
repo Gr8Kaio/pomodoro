@@ -84,7 +84,7 @@ h2{font:700 24px/1.1 Archivo,sans-serif;margin:0 0 6px}
 <body data-mode="work">
 <section class="band top">
   <div class="wrap">
-    <h1>Pomodoro log<span class="ver">v1.0.1</span></h1>
+    <h1>Pomodoro log<span class="ver">v1.1.0</span></h1>
     <p class="sub">Trabajo → descanso automático → cada 3 bloques, descanso largo.</p>
     <div class="hero">
       <div class="dial">
@@ -178,7 +178,7 @@ let st=Object.assign({mode:'work',running:false,endAt:0,remaining:cfg.work*60000
 let showAll=false;
 
 const dur=m=>cfg[m]*60000;
-const save=()=>{store.set('pomo.cfg',cfg);store.set('pomo.log',log);store.set('pomo.st',st)};
+let save=()=>{store.set('pomo.cfg',cfg);store.set('pomo.log',log);store.set('pomo.st',st)};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
 const hm=t=>new Date(t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -298,6 +298,17 @@ $('iAdd').onclick=()=>{let added=0,skipped=0,bad=0;
   if(added)$('iCsv').value='';
   toast(`${added} importados`+(skipped?`, ${skipped} repetidos`:'')+(bad?`, ${bad} con error`:''))};
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|BUTTON|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('go').click()}});
+
+// PhoneBox: share the timer with the phone through the local relay (phonebox/bridge.pyw); silent without it
+const BRIDGE='http://127.0.0.1:8790';let bridgeOk=true;
+function publish(){if(!bridgeOk)return;const today=dayKey(Date.now()),w=log.filter(e=>e.type==='work'&&dayKey(e.start)===today);
+  fetch(BRIDGE+'/state',{method:'POST',body:JSON.stringify({mode:st.mode,label:NAMES[st.mode],running:st.running,left:Math.max(0,remaining()),total:dur(st.mode),
+    block:(st.count%cfg.every)+1,every:cfg.every,task:st.task,focus:minTxt(w.reduce((a,e)=>a+e.mins,0)),blocks:w.length})}).catch(()=>{})}
+const _save=save;save=()=>{_save();publish()};
+const CMDS={1:()=>$('go').click(),2:()=>$('skip').click(),3:()=>$('reset').click(),4:()=>setMode('work'),5:()=>setMode('short'),6:()=>setMode('long')};
+(function poll(){fetch(BRIDGE+'/cmd').then(r=>r.json()).then(l=>{if(!bridgeOk){bridgeOk=true;publish()}l.forEach(n=>CMDS[n]&&CMDS[n]())})
+  .catch(()=>{bridgeOk=false}).finally(()=>setTimeout(poll,bridgeOk?1000:10000))})();
+setInterval(publish,10000);publish();
 
 // catch up if a block ended while the page was closed
 if(st.running&&Date.now()>=st.endAt){const a=cfg.auto;cfg.auto=false;advance(st.endAt);cfg.auto=a}

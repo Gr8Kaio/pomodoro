@@ -1,0 +1,44 @@
+<style>
+  :root { --m: #d63a25; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr auto auto; gap: 2vh; padding: 3vh 4vw;
+    box-sizing: border-box; background: var(--m); color: #fff; font-family: system-ui, sans-serif; text-align: center;
+    border-radius: 12px; transition: background .6s; }
+  body.short { --m: #2c8a56; } body.long { --m: #2a5bb0; } body.off { --m: #3a3a40; }
+  .lbl { font-size: 5vh; font-weight: 600; opacity: .9; }
+  .time { font-size: 22vh; font-weight: 800; font-variant-numeric: tabular-nums; align-self: center; line-height: 1; }
+  .task { font-size: 4.5vh; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stats { font-size: 4vh; opacity: .8; margin-top: 1vh; }
+  .ctl { display: flex; gap: 3vw; justify-content: center; }
+  button { font: 600 5vh system-ui, sans-serif; min-height: 11vh; padding: 0 5vw; border-radius: 999px; border: 0;
+    background: rgba(0,0,0,.18); color: #fff; }
+  button.go { background: #fff; color: var(--m); min-width: 30%; }
+  .tabs button { font-size: 3.6vh; min-height: 8vh; background: transparent; border: 2px solid rgba(255,255,255,.4); }
+  .tabs button.on { background: #fff; color: var(--m); }
+</style>
+<div class="lbl" id="lbl">Pomodoro</div>
+<div><div class="time" id="time">--:--</div><div class="task" id="task"></div><div class="stats" id="stats"></div></div>
+<div class="ctl tabs">
+  <button data-c="4" data-m="work">Trabajo</button><button data-c="5" data-m="short">Descanso</button><button data-c="6" data-m="long">Largo</button>
+</div>
+<div class="ctl">
+  <button class="go" id="go" data-c="1">Arrancar</button><button data-c="2">Terminar</button><button data-c="3">↺</button>
+</div>
+<script>
+  // Shows the Pomodoro page running on the PC (pushed as "pomodoro" by phonebox/bridge.pyw) and drives it with the "pomo" shortcut.
+  let d = null, at = 0;
+  const pad = (n) => String(n).padStart(2, '0');
+  phonebox.on('push', (p) => { const it = p && p.pomodoro; d = it ? (it.data || it) : null; at = it && it.at || Date.now(); draw(); });
+  document.querySelectorAll('button').forEach((b) => b.onclick = () => phonebox.run('pomo', Number(b.dataset.c)));
+  function draw() {
+    document.body.className = d ? d.mode : 'off';
+    if (!d) { lbl.textContent = 'Pomodoro'; time.textContent = '--:--'; task.textContent = 'Abrí el Pomodoro en la PC'; stats.textContent = ''; return; }
+    const left = Math.max(0, d.left - (d.running ? Date.now() - at : 0)), s = Math.ceil(left / 1000);
+    time.textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60);
+    lbl.textContent = d.label + (d.mode === 'work' ? ' · bloque ' + d.block + ' de ' + d.every : '');
+    task.textContent = d.task || '';
+    stats.textContent = d.focus + ' de foco · ' + d.blocks + ' bloques hoy';
+    go.textContent = d.running ? 'Pausar' : (d.left < d.total ? 'Seguir' : 'Arrancar');
+    document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.m === d.mode));
+  }
+  setInterval(draw, 250);
+</script>
