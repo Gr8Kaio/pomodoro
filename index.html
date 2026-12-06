@@ -84,7 +84,7 @@ h2{font:700 24px/1.1 Archivo,sans-serif;margin:0 0 6px}
 <body data-mode="work">
 <section class="band top">
   <div class="wrap">
-    <h1>Pomodoro log<span class="ver">v1.2.0</span></h1>
+    <h1>Pomodoro log<span class="ver">v1.3.0</span></h1>
     <p class="sub">Trabajo → descanso automático → cada 3 bloques, descanso largo.</p>
     <div class="hero">
       <div class="dial">
@@ -176,7 +176,7 @@ let cfg=Object.assign({work:25,short:5,long:15,every:3,auto:true,sound:true},sto
 let log=store.get('pomo.log',[]);
 let st=Object.assign({mode:'work',running:false,endAt:0,remaining:cfg.work*60000,startAt:0,count:0,task:''},store.get('pomo.st',{}));
 let showAll=false;
-let remote=false,booting=true; // remote: the PhoneBox relay runs the timer (see the end of the script)
+let remote=false,booting=true,cfgEdit=false; // remote: the PhoneBox relay runs the timer (see the end of the script)
 
 const dur=m=>cfg[m]*60000;
 const save=()=>{store.set('pomo.cfg',cfg);store.set('pomo.log',log);store.set('pomo.st',st)};
@@ -256,7 +256,7 @@ function render(){
   const list=(showAll?log:td).slice().reverse();
   $('log').innerHTML=list.length?list.map(e=>`<li><span class="dot ${e.type}"></span><span class="when">${showAll?esc(dayKey(e.start).slice(5))+' ':''}${hm(e.start)}–${hm(e.end)}</span><span class="what">${esc(e.label)}</span><span class="dur">${esc(e.mins)} min</span><button class="del" data-id="${e.id}" aria-label="Borrar">×</button></li>`).join('')
     :'<li class="empty" style="display:block">Todavía nada. Arrancá un bloque y aparece acá.</li>';
-  ['work','short','long','every'].forEach(k=>$('c'+k[0].toUpperCase()+k.slice(1)).value=cfg[k]);
+  ['work','short','long','every'].forEach(k=>{const i=$('c'+k[0].toUpperCase()+k.slice(1));if(i!==document.activeElement)i.value=cfg[k]});
   $('cAuto').checked=cfg.auto;$('cSound').checked=cfg.sound;
   tick();
 }
@@ -269,8 +269,8 @@ $('task').value=st.task;
 $('task').oninput=e=>{st.task=e.target.value;save()};
 $('log').onclick=e=>{const b=e.target.closest('.del');if(!b)return;log=log.filter(x=>String(x.id)!==b.dataset.id);save();render()};
 ['work','short','long','every'].forEach(k=>{$('c'+k[0].toUpperCase()+k.slice(1)).onchange=e=>{const v=Math.max(1,Math.round(+e.target.value||1));cfg[k]=v;
-  if(k!=='every'&&st.mode===k&&!st.running&&st.remaining>=0)st.remaining=dur(k);save();render()}});
-$('cAuto').onchange=e=>{cfg.auto=e.target.checked;save()};
+  if(k!=='every'&&st.mode===k&&!st.running&&st.remaining>=0)st.remaining=dur(k);cfgEdit=true;save();render()}});
+$('cAuto').onchange=e=>{cfg.auto=e.target.checked;cfgEdit=true;save()};
 $('cSound').onchange=e=>{cfg.sound=e.target.checked;save()};
 $('showAll').onclick=e=>{showAll=!showAll;e.target.setAttribute('aria-pressed',showAll);e.target.textContent=showAll?'Ver solo hoy':'Ver todos los días';render()};
 $('clear').onclick=e=>{const b=e.target;if(b.dataset.arm){const t=dayKey(Date.now());log=log.filter(x=>dayKey(x.start)!==t);delete b.dataset.arm;b.textContent='Borrar hoy';save();render();return}
@@ -308,14 +308,15 @@ const LOCAL={1:()=>st.running?pause():start(),2:()=>advance(Date.now()),3:()=>se
 let lastAct=0;
 function act(n){lastAct=Date.now();if(!remote)return LOCAL[n]();
   fetch(BRIDGE+'/cmd',{method:'POST',body:String(n)}).then(sync,()=>{remote=false;LOCAL[n]()})}
-function sync(){const t=dayKey(Date.now()),w=log.filter(e=>e.type==='work'&&dayKey(e.start)===t);
-  return fetch(BRIDGE+'/sync',{method:'POST',body:JSON.stringify({after:store.get('pomo.ack',0),cfg,task:st.task,st,day:t,focus:w.reduce((a,e)=>a+e.mins,0),blocks:w.length})})
+function sync(){const t=dayKey(Date.now()),td=log.filter(e=>dayKey(e.start)===t).map(({type,start,end,mins,label})=>({type,start,end,mins,label}));
+  return fetch(BRIDGE+'/sync',{method:'POST',body:JSON.stringify({after:store.get('pomo.ack',0),cfg,edit:cfgEdit,task:st.task,st,day:t,today:td})})
   .then(r=>r.json()).then(r=>{
-    const was=st.mode,wasRemote=remote;remote=true;
+    const was=st.mode,wasRemote=remote,before=JSON.stringify([st,cfg]);remote=true;cfgEdit=false;
     ['mode','running','endAt','remaining','count'].forEach(k=>st[k]=r.st[k]);
+    ['work','short','long','every','auto'].forEach(k=>cfg[k]=r.cfg[k]); // the phone may have changed them
     r.log.forEach(e=>{if(!log.some(x=>x.type===e.type&&Math.abs(x.start-e.start)<60000))log.push({id:e.id,type:e.type,start:e.start,end:e.end,mins:e.mins,label:e.label})});
     if(r.log.length){log.sort((a,b)=>a.start-b.start);store.set('pomo.ack',Math.max(...r.log.map(e=>e.seq)))}
-    save();render();
+    if(r.log.length||JSON.stringify([st,cfg])!==before){save();render()} // not every second: it would redraw the log under the mouse
     if(wasRemote&&was!==st.mode&&Date.now()-lastAct>2000){beep();toast(NAMES[st.mode]+(st.running?' — arrancó solo':' — listo para arrancar'))}
   },()=>{remote=false})}
 const loop=()=>setTimeout(()=>sync().finally(loop),remote?1000:10000);

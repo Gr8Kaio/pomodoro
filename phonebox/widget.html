@@ -16,7 +16,7 @@
   .bead.on { background: #fff; box-shadow: 0 0 2vmin rgba(255,255,255,.6); }
   .dial { container-type: size; position: relative; height: 100%; aspect-ratio: 1; justify-self: center; min-height: 0; }
   .dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  #ring { transition: stroke-dashoffset .25s linear; filter: drop-shadow(0 0 6px rgba(255,255,255,.45)); }
+  #ring { filter: drop-shadow(0 0 6px rgba(255,255,255,.45)); }
   .read { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   .time { font-weight: 800; font-size: 23cqh; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.03em;
     text-shadow: 0 .6vmin 2vmin rgba(0,0,0,.25); }
@@ -26,7 +26,7 @@
   @keyframes blink { 50% { opacity: .45; } }
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: .8vmin; border-radius: 99px; background: rgba(0,0,0,.2); }
   .seg button { font: 600 3.7vmin system-ui, sans-serif; color: rgba(255,255,255,.8); background: none; border: 0; border-radius: 99px;
-    padding: 2vmin 0; transition: background .25s, color .25s; }
+    padding: 2vmin 0; }
   .seg button.on { background: #fff; color: var(--b); box-shadow: 0 .5vmin 1.5vmin rgba(0,0,0,.2); }
   .ctl { display: flex; align-items: center; justify-content: center; gap: 6vmin; }
   .ctl button { display: grid; place-items: center; border: 0; border-radius: 50%; color: #fff; background: rgba(0,0,0,.22);
@@ -34,9 +34,33 @@
   .ctl button:active, .seg button:active { transform: scale(.92); }
   .ctl .go { width: 17vmin; height: 17vmin; background: #fff; color: var(--b); box-shadow: 0 1vmin 3vmin rgba(0,0,0,.3); }
   .ctl svg { width: 45%; height: 45%; fill: currentColor; }
-  body.off .seg, body.off .ctl { opacity: .35; pointer-events: none; }
+  .head { grid-area: head; } .dial { grid-area: dial; } .seg { grid-area: seg; } .ctl { grid-area: ctl; }
+  body { grid-template-areas: "head" "dial" "seg" "ctl"; }
+  @media (min-aspect-ratio: 13/10) { /* a wide tile: dial on the left, the rest on the right */
+    body { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto auto;
+      grid-template-areas: "dial head" "dial ." "dial seg" "dial ctl"; column-gap: 6vmin; }
+    .dial { height: auto; width: 100%; max-height: 100%; align-self: center; }
+  }
+  body.off .seg, body.off .ctl, body.off .beads { opacity: .35; pointer-events: none; }
+  .beads { padding: 2vmin; margin: -2vmin; border: 0; background: none; border-radius: 99px; }
+  .beads:active { background: rgba(255,255,255,.18); }
+  .sheet { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto; gap: 3vmin; padding: 5vmin;
+    background: linear-gradient(160deg, var(--a), var(--b)); border-radius: 14px; transform: translateY(105%);
+    transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+  body.cfg .sheet { transform: none; }
+  .rows { display: grid; align-content: center; gap: 2.5vmin; }
+  .row { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 3vmin; padding: 1.5vmin 2vmin 1.5vmin 4vmin;
+    border-radius: 99px; background: rgba(0,0,0,.18); }
+  .row span { font-size: 4.4vmin; font-weight: 600; }
+  .row b { min-width: 13vmin; text-align: center; font-size: 6vmin; font-variant-numeric: tabular-nums; }
+  .row b small { font-size: 3.2vmin; font-weight: 500; opacity: .75; margin-left: .5vmin; }
+  .row button { width: 10vmin; height: 10vmin; border: 0; border-radius: 50%; background: rgba(255,255,255,.2); color: #fff;
+    font: 600 6vmin/1 system-ui, sans-serif; }
+  .row button:active { transform: scale(.9); }
+  .done { justify-self: center; border: 0; border-radius: 99px; padding: 2.5vmin 12vmin; background: #fff; color: var(--b);
+    font: 700 4.4vmin system-ui, sans-serif; box-shadow: 0 1vmin 3vmin rgba(0,0,0,.3); }
 </style>
-<div class="head"><div class="mode" id="mode">Pomodoro</div><div class="beads" id="beads"></div></div>
+<div class="head"><div class="mode" id="mode">Pomodoro</div><button class="beads" id="beads" aria-label="Ajustes"></button></div>
 <div class="dial">
   <svg viewBox="0 0 300 300" aria-hidden="true">
     <g id="ticks"></g>
@@ -52,6 +76,11 @@
   <button class="go" data-c="1" aria-label="Arrancar o pausar"><svg viewBox="0 0 24 24" id="goIcon"></svg></button>
   <button data-c="2" aria-label="Terminar bloque"><svg viewBox="0 0 24 24"><path d="M5 5.5v13l9.5-6.5zM16 5h3v14h-3z"/></svg></button>
 </div>
+<div class="sheet">
+  <div class="mode">Ajustes</div>
+  <div class="rows" id="rows"></div>
+  <button class="done" id="done">Listo</button>
+</div>
 <script>
   // Shows the Pomodoro timer the PC's relay runs (pushed as "pomodoro" by phonebox/bridge.pyw) and drives it with the "pomo" shortcut.
   const C = 741.4, PLAY = '<path d="M7 4.5v15l12.5-7.5z"/>', PAUSE = '<path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/>';
@@ -62,10 +91,30 @@
     return `<line x1="${150 + r1 * Math.sin(a)}" y1="${150 - r1 * Math.cos(a)}" x2="${150 + r2 * Math.sin(a)}" y2="${150 - r2 * Math.cos(a)}"
       stroke="rgba(255,255,255,${big ? .85 : .4})" stroke-width="${big ? 3 : 1.5}" stroke-linecap="round"/>`;
   }).join('');
-  phonebox.on('push', (p) => { const it = p && p.pomodoro; d = it ? (it.data || it) : null; at = it && it.at || Date.now(); draw(); });
-  document.querySelectorAll('button').forEach((b) => b.onclick = () => phonebox.run('pomo', Number(b.dataset.c)));
+  phonebox.on('push', (p) => { const it = p && p.pomodoro; d = it ? (it.data || it) : null; at = it && it.at || Date.now(); draw(); if (document.body.classList.contains('cfg')) rowsDraw(); });
+  document.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => phonebox.run('pomo', Number(b.dataset.c)));
+  // settings: the relay takes 1000 + work minutes, 2000 + break, 3000 + long break, 4000 + blocks before the long one
+  const SET = [['work', 'Trabajo', 1000, 180, 'min'], ['short', 'Descanso', 2000, 60, 'min'], ['long', 'Descanso largo', 3000, 90, 'min'],
+    ['every', 'Largo cada', 4000, 12, 'bloq.']];
+  let mine = null, sentAt = 0; // what this phone just set, shown until the relay confirms it
+  const cfgNow = () => Object.assign({}, d && d.cfg, Date.now() - sentAt < 3000 ? mine : null);
+  function rowsDraw() {
+    const c = cfgNow();
+    rows.innerHTML = SET.map(([k, name, , , unit]) => `<div class="row"><span>${name}</span><button data-k="${k}" data-s="-1">−</button>` +
+      `<b>${c[k] ?? '–'}<small>${unit}</small></b><button data-k="${k}" data-s="1">+</button></div>`).join('');
+  }
+  rows.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b || !d || !d.cfg) return;
+    const [k, , base, max] = SET.find((x) => x[0] === b.dataset.k), c = cfgNow();
+    const v = Math.max(1, Math.min(max, c[k] + Number(b.dataset.s) * (k !== 'every' && c[k] >= 10 ? 5 : 1)));
+    mine = Object.assign({}, Date.now() - sentAt < 3000 ? mine : null, { [k]: v }); sentAt = Date.now();
+    phonebox.run('pomo', base + v); rowsDraw();
+  };
+  beads.onclick = () => { document.body.classList.add('cfg'); rowsDraw(); };
+  done.onclick = () => document.body.classList.remove('cfg');
   function draw() {
-    document.body.className = d ? d.mode + (!d.running && d.left < d.total ? ' paused' : '') : 'off';
+    const open = document.body.classList.contains('cfg');
+    document.body.className = (d ? d.mode + (!d.running && d.left < d.total ? ' paused' : '') : 'off') + (open ? ' cfg' : '');
     if (!d) {
       mode.textContent = 'Pomodoro'; time.textContent = '--:--'; task.textContent = 'Sin conexión con la PC';
       stats.textContent = ''; beads.innerHTML = ''; ring.setAttribute('stroke-dashoffset', C); goIcon.innerHTML = PLAY; return;

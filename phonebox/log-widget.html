@@ -1,0 +1,55 @@
+<style>
+  :root { --work: #e8492f; --short: #34a466; --long: #3d73d1; --mute: rgba(255,255,255,.55); --line: rgba(255,255,255,.08); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); gap: 3.5vmin; padding: 5vmin; border-radius: 14px;
+    overflow: hidden; color: #fff; font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+    background: radial-gradient(120% 80% at 100% 0%, rgba(232,73,47,.18), transparent 60%), linear-gradient(170deg, #1e1e24, #121216); }
+  .head { display: flex; align-items: baseline; justify-content: space-between; }
+  h1 { font-size: 5.6vmin; font-weight: 700; }
+  .date { font-size: 3.6vmin; color: var(--mute); }
+  .stats { display: flex; justify-content: space-between; gap: 3vmin; white-space: nowrap; }
+  .stats b { display: block; font-size: 7vmin; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .stats span { font-size: 3.4vmin; color: var(--mute); }
+  .strip { position: relative; height: 2.6vmin; border-radius: 99px; background: rgba(255,255,255,.07); overflow: hidden; }
+  .strip i { position: absolute; top: 0; bottom: 0; border-radius: 99px; min-width: 1.2vmin; }
+  ul { list-style: none; padding: 0; overflow-y: auto; scrollbar-width: none; mask-image: linear-gradient(#000 85%, transparent); }
+  li { display: grid; grid-template-columns: 2.6vmin auto minmax(0, 1fr) auto; align-items: center; gap: 3vmin;
+    padding: 2.4vmin 0; border-bottom: 1px solid var(--line); font-size: 3.9vmin; }
+  li:first-child { padding-top: 0; }
+  .dot { width: 2.6vmin; height: 2.6vmin; border-radius: 50%; }
+  .work { background: var(--work); } .short { background: var(--short); } .long { background: var(--long); }
+  .when { color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  li.brk .what { color: var(--mute); }
+  .dur { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .empty { display: grid; place-items: center; text-align: center; color: var(--mute); font-size: 4vmin; line-height: 1.5; }
+</style>
+<div class="head"><h1>Hoy</h1><span class="date" id="date"></span></div>
+<div class="stats">
+  <div><b id="sFocus">0 min</b><span>de foco</span></div>
+  <div><b id="sBlocks">0</b><span>bloques</span></div>
+  <div><b id="sBreaks">0 min</b><span>de descanso</span></div>
+</div>
+<div class="strip" id="strip"></div>
+<ul id="list"></ul>
+<script>
+  // Today's Pomodoro log (pushed as "pomodoro" by phonebox/bridge.pyw, with the page's log and the blocks done from the phone).
+  const hm = (t) => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const minTxt = (m) => m >= 60 ? Math.floor(m / 60) + ' h ' + Math.round(m % 60) + ' min' : Math.round(m) + ' min';
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  date.textContent = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+  phonebox.on('push', (p) => {
+    const it = p && p.pomodoro, d = it && (it.data || it), log = (d && d.log) || [];
+    const work = log.filter((e) => e.type === 'work');
+    sFocus.textContent = minTxt(work.reduce((a, e) => a + e.mins, 0));
+    sBlocks.textContent = work.length;
+    sBreaks.textContent = minTxt(log.filter((e) => e.type !== 'work').reduce((a, e) => a + e.mins, 0));
+    // the day from the first block to now, each block where it happened
+    const from = Math.min(...log.map((e) => e.start)), span = Math.max(1, Date.now() - from);
+    strip.innerHTML = log.map((e) => `<i class="${esc(e.type)}" style="left:${(e.start - from) / span * 100}%;width:${(e.end - e.start) / span * 100}%"></i>`).join('');
+    list.innerHTML = log.length ? log.map((e) => `<li class="${e.type === 'work' ? '' : 'brk'}"><span class="dot ${esc(e.type)}"></span>` +
+      `<span class="when">${hm(e.start)}–${hm(e.end)}</span><span class="what">${esc(e.label)}</span><span class="dur">${esc(e.mins)} min</span></li>`).join('')
+      : `<li class="empty" style="display:grid;border:0;height:100%">${d ? 'Todavía nada hoy.<br>Arrancá un bloque y aparece acá.' : 'Sin conexión con la PC'}</li>`;
+  });
+</script>
