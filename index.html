@@ -84,7 +84,7 @@ h2{font:700 24px/1.1 Archivo,sans-serif;margin:0 0 6px}
 <body data-mode="work">
 <section class="band top">
   <div class="wrap">
-    <h1>Pomodoro log<span class="ver">v1.1.0</span></h1>
+    <h1>Pomodoro log<span class="ver">v1.2.0</span></h1>
     <p class="sub">Trabajo → descanso automático → cada 3 bloques, descanso largo.</p>
     <div class="hero">
       <div class="dial">
@@ -176,9 +176,10 @@ let cfg=Object.assign({work:25,short:5,long:15,every:3,auto:true,sound:true},sto
 let log=store.get('pomo.log',[]);
 let st=Object.assign({mode:'work',running:false,endAt:0,remaining:cfg.work*60000,startAt:0,count:0,task:''},store.get('pomo.st',{}));
 let showAll=false;
+let remote=false,booting=true; // remote: the PhoneBox relay runs the timer (see the end of the script)
 
 const dur=m=>cfg[m]*60000;
-let save=()=>{store.set('pomo.cfg',cfg);store.set('pomo.log',log);store.set('pomo.st',st)};
+const save=()=>{store.set('pomo.cfg',cfg);store.set('pomo.log',log);store.set('pomo.st',st)};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
 const hm=t=>new Date(t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -222,7 +223,7 @@ function pause(){st.remaining=Math.max(0,st.endAt-Date.now());st.running=false;s
 function setMode(m){st.mode=m;st.running=false;st.remaining=dur(m);save();render()}
 
 function tick(){
-  if(st.running&&Date.now()>=st.endAt){advance(st.endAt);return}
+  if(!remote&&!booting&&st.running&&Date.now()>=st.endAt){advance(st.endAt);return}
   const r=remaining(),total=dur(st.mode);
   $('time').textContent=fmt(r);
   $('ring').setAttribute('stroke-dashoffset',(C*(1-Math.max(0,Math.min(1,r/total)))).toFixed(1));
@@ -260,10 +261,10 @@ function render(){
   tick();
 }
 
-$('go').onclick=()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){} st.running?pause():start()};
-$('skip').onclick=()=>advance(Date.now());
-$('reset').onclick=()=>setMode(st.mode);
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+$('go').onclick=()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){} act(1)};
+$('skip').onclick=()=>act(2);
+$('reset').onclick=()=>act(3);
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>act({work:4,short:5,long:6}[b.dataset.m]));
 $('task').value=st.task;
 $('task').oninput=e=>{st.task=e.target.value;save()};
 $('log').onclick=e=>{const b=e.target.closest('.del');if(!b)return;log=log.filter(x=>String(x.id)!==b.dataset.id);save();render()};
@@ -299,21 +300,31 @@ $('iAdd').onclick=()=>{let added=0,skipped=0,bad=0;
   toast(`${added} importados`+(skipped?`, ${skipped} repetidos`:'')+(bad?`, ${bad} con error`:''))};
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|BUTTON|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('go').click()}});
 
-// PhoneBox: share the timer with the phone through the local relay (phonebox/bridge.pyw); silent without it
-const BRIDGE='http://127.0.0.1:8790';let bridgeOk=true;
-function publish(){if(!bridgeOk)return;const today=dayKey(Date.now()),w=log.filter(e=>e.type==='work'&&dayKey(e.start)===today);
-  fetch(BRIDGE+'/state',{method:'POST',body:JSON.stringify({mode:st.mode,label:NAMES[st.mode],running:st.running,left:Math.max(0,remaining()),total:dur(st.mode),
-    block:(st.count%cfg.every)+1,every:cfg.every,task:st.task,focus:minTxt(w.reduce((a,e)=>a+e.mins,0)),blocks:w.length})}).catch(()=>{})}
-const _save=save;save=()=>{_save();publish()};
-const CMDS={1:()=>$('go').click(),2:()=>$('skip').click(),3:()=>$('reset').click(),4:()=>setMode('work'),5:()=>setMode('short'),6:()=>setMode('long')};
-(function poll(){fetch(BRIDGE+'/cmd').then(r=>r.json()).then(l=>{if(!bridgeOk){bridgeOk=true;publish()}l.forEach(n=>CMDS[n]&&CMDS[n]())})
-  .catch(()=>{bridgeOk=false}).finally(()=>setTimeout(poll,bridgeOk?1000:10000))})();
-setInterval(publish,10000);publish();
+// PhoneBox: with the local relay (phonebox/bridge.pyw) on this PC, the relay runs the timer, so the phone can use it while
+// this page is closed. The page then shows the relay's timer, sends it the buttons and takes in the blocks it logged.
+// Without the relay (another device, relay off) the page runs the timer itself, as before.
+const BRIDGE='http://127.0.0.1:8790';
+const LOCAL={1:()=>st.running?pause():start(),2:()=>advance(Date.now()),3:()=>setMode(st.mode),4:()=>setMode('work'),5:()=>setMode('short'),6:()=>setMode('long')};
+let lastAct=0;
+function act(n){lastAct=Date.now();if(!remote)return LOCAL[n]();
+  fetch(BRIDGE+'/cmd',{method:'POST',body:String(n)}).then(sync,()=>{remote=false;LOCAL[n]()})}
+function sync(){const t=dayKey(Date.now()),w=log.filter(e=>e.type==='work'&&dayKey(e.start)===t);
+  return fetch(BRIDGE+'/sync',{method:'POST',body:JSON.stringify({after:store.get('pomo.ack',0),cfg,task:st.task,st,day:t,focus:w.reduce((a,e)=>a+e.mins,0),blocks:w.length})})
+  .then(r=>r.json()).then(r=>{
+    const was=st.mode,wasRemote=remote;remote=true;
+    ['mode','running','endAt','remaining','count'].forEach(k=>st[k]=r.st[k]);
+    r.log.forEach(e=>{if(!log.some(x=>x.type===e.type&&Math.abs(x.start-e.start)<60000))log.push({id:e.id,type:e.type,start:e.start,end:e.end,mins:e.mins,label:e.label})});
+    if(r.log.length){log.sort((a,b)=>a.start-b.start);store.set('pomo.ack',Math.max(...r.log.map(e=>e.seq)))}
+    save();render();
+    if(wasRemote&&was!==st.mode&&Date.now()-lastAct>2000){beep();toast(NAMES[st.mode]+(st.running?' — arrancó solo':' — listo para arrancar'))}
+  },()=>{remote=false})}
+const loop=()=>setTimeout(()=>sync().finally(loop),remote?1000:10000);
 
-// catch up if a block ended while the page was closed
-if(st.running&&Date.now()>=st.endAt){const a=cfg.auto;cfg.auto=false;advance(st.endAt);cfg.auto=a}
+// first ask the relay; only without it, catch up if a block ended while the page was closed
 render();
-setInterval(tick,250);
+sync().finally(()=>{booting=false;
+  if(!remote&&st.running&&Date.now()>=st.endAt){const a=cfg.auto;cfg.auto=false;advance(st.endAt);cfg.auto=a}
+  render();setInterval(tick,250);loop()});
 }
 </script>
 </body>

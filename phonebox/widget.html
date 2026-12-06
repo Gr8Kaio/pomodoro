@@ -1,44 +1,85 @@
 <style>
-  :root { --m: #d63a25; }
-  body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr auto auto; gap: 2vh; padding: 3vh 4vw;
-    box-sizing: border-box; background: var(--m); color: #fff; font-family: system-ui, sans-serif; text-align: center;
-    border-radius: 12px; transition: background .6s; }
-  body.short { --m: #2c8a56; } body.long { --m: #2a5bb0; } body.off { --m: #3a3a40; }
-  .lbl { font-size: 5vh; font-weight: 600; opacity: .9; }
-  .time { font-size: 22vh; font-weight: 800; font-variant-numeric: tabular-nums; align-self: center; line-height: 1; }
-  .task { font-size: 4.5vh; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .stats { font-size: 4vh; opacity: .8; margin-top: 1vh; }
-  .ctl { display: flex; gap: 3vw; justify-content: center; }
-  button { font: 600 5vh system-ui, sans-serif; min-height: 11vh; padding: 0 5vw; border-radius: 999px; border: 0;
-    background: rgba(0,0,0,.18); color: #fff; }
-  button.go { background: #fff; color: var(--m); min-width: 30%; }
-  .tabs button { font-size: 3.6vh; min-height: 8vh; background: transparent; border: 2px solid rgba(255,255,255,.4); }
-  .tabs button.on { background: #fff; color: var(--m); }
+  :root { --a: #e8492f; --b: #9e2414; }
+  body.short { --a: #34a466; --b: #165c37; }
+  body.long { --a: #3d73d1; --b: #1a3a78; }
+  body.off { --a: #4a4a52; --b: #222228; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 3.5vmin; padding: 5vmin;
+    border-radius: 14px; overflow: hidden; color: #fff; font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+    background: radial-gradient(120% 90% at 20% 0%, rgba(255,255,255,.22), transparent 55%), linear-gradient(160deg, var(--a), var(--b));
+    -webkit-tap-highlight-color: transparent; user-select: none; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 3vmin; }
+  .mode { font-weight: 700; font-size: 5.6vmin; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .beads { display: flex; gap: 1.8vmin; flex: none; }
+  .bead { width: 2.8vmin; height: 2.8vmin; border-radius: 50%; border: .6vmin solid rgba(255,255,255,.85); }
+  .bead.on { background: #fff; box-shadow: 0 0 2vmin rgba(255,255,255,.6); }
+  .dial { container-type: size; position: relative; height: 100%; aspect-ratio: 1; justify-self: center; min-height: 0; }
+  .dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #ring { transition: stroke-dashoffset .25s linear; filter: drop-shadow(0 0 6px rgba(255,255,255,.45)); }
+  .read { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .time { font-weight: 800; font-size: 23cqh; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.03em;
+    text-shadow: 0 .6vmin 2vmin rgba(0,0,0,.25); }
+  .task { margin-top: 2cqh; max-width: 62%; font-size: 6.4cqh; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stats { margin-top: 1cqh; max-width: 62%; overflow: hidden; text-overflow: ellipsis; font-size: 5.4cqh; opacity: .7; white-space: nowrap; }
+  body.paused .time { animation: blink 1.6s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .45; } }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: .8vmin; border-radius: 99px; background: rgba(0,0,0,.2); }
+  .seg button { font: 600 3.7vmin system-ui, sans-serif; color: rgba(255,255,255,.8); background: none; border: 0; border-radius: 99px;
+    padding: 2vmin 0; transition: background .25s, color .25s; }
+  .seg button.on { background: #fff; color: var(--b); box-shadow: 0 .5vmin 1.5vmin rgba(0,0,0,.2); }
+  .ctl { display: flex; align-items: center; justify-content: center; gap: 6vmin; }
+  .ctl button { display: grid; place-items: center; border: 0; border-radius: 50%; color: #fff; background: rgba(0,0,0,.22);
+    width: 12vmin; height: 12vmin; transition: transform .12s; }
+  .ctl button:active, .seg button:active { transform: scale(.92); }
+  .ctl .go { width: 17vmin; height: 17vmin; background: #fff; color: var(--b); box-shadow: 0 1vmin 3vmin rgba(0,0,0,.3); }
+  .ctl svg { width: 45%; height: 45%; fill: currentColor; }
+  body.off .seg, body.off .ctl { opacity: .35; pointer-events: none; }
 </style>
-<div class="lbl" id="lbl">Pomodoro</div>
-<div><div class="time" id="time">--:--</div><div class="task" id="task"></div><div class="stats" id="stats"></div></div>
-<div class="ctl tabs">
-  <button data-c="4" data-m="work">Trabajo</button><button data-c="5" data-m="short">Descanso</button><button data-c="6" data-m="long">Largo</button>
+<div class="head"><div class="mode" id="mode">Pomodoro</div><div class="beads" id="beads"></div></div>
+<div class="dial">
+  <svg viewBox="0 0 300 300" aria-hidden="true">
+    <g id="ticks"></g>
+    <circle cx="150" cy="150" r="118" fill="none" stroke="rgba(0,0,0,.2)" stroke-width="16"/>
+    <circle id="ring" cx="150" cy="150" r="118" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"
+      transform="rotate(-90 150 150)" stroke-dasharray="741.4" stroke-dashoffset="741.4"/>
+  </svg>
+  <div class="read"><div class="time" id="time">--:--</div><div class="task" id="task"></div><div class="stats" id="stats"></div></div>
 </div>
+<div class="seg"><button data-c="4" data-m="work">Trabajo</button><button data-c="5" data-m="short">Descanso</button><button data-c="6" data-m="long">Largo</button></div>
 <div class="ctl">
-  <button class="go" id="go" data-c="1">Arrancar</button><button data-c="2">Terminar</button><button data-c="3">↺</button>
+  <button data-c="3" aria-label="Reiniciar"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
+  <button class="go" data-c="1" aria-label="Arrancar o pausar"><svg viewBox="0 0 24 24" id="goIcon"></svg></button>
+  <button data-c="2" aria-label="Terminar bloque"><svg viewBox="0 0 24 24"><path d="M5 5.5v13l9.5-6.5zM16 5h3v14h-3z"/></svg></button>
 </div>
 <script>
-  // Shows the Pomodoro page running on the PC (pushed as "pomodoro" by phonebox/bridge.pyw) and drives it with the "pomo" shortcut.
+  // Shows the Pomodoro timer the PC's relay runs (pushed as "pomodoro" by phonebox/bridge.pyw) and drives it with the "pomo" shortcut.
+  const C = 741.4, PLAY = '<path d="M7 4.5v15l12.5-7.5z"/>', PAUSE = '<path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/>';
   let d = null, at = 0;
   const pad = (n) => String(n).padStart(2, '0');
+  ticks.innerHTML = Array.from({ length: 60 }, (_, i) => {
+    const a = i * Math.PI / 30, big = i % 5 === 0, r1 = big ? 134 : 139, r2 = 145;
+    return `<line x1="${150 + r1 * Math.sin(a)}" y1="${150 - r1 * Math.cos(a)}" x2="${150 + r2 * Math.sin(a)}" y2="${150 - r2 * Math.cos(a)}"
+      stroke="rgba(255,255,255,${big ? .85 : .4})" stroke-width="${big ? 3 : 1.5}" stroke-linecap="round"/>`;
+  }).join('');
   phonebox.on('push', (p) => { const it = p && p.pomodoro; d = it ? (it.data || it) : null; at = it && it.at || Date.now(); draw(); });
   document.querySelectorAll('button').forEach((b) => b.onclick = () => phonebox.run('pomo', Number(b.dataset.c)));
   function draw() {
-    document.body.className = d ? d.mode : 'off';
-    if (!d) { lbl.textContent = 'Pomodoro'; time.textContent = '--:--'; task.textContent = 'Abrí el Pomodoro en la PC'; stats.textContent = ''; return; }
+    document.body.className = d ? d.mode + (!d.running && d.left < d.total ? ' paused' : '') : 'off';
+    if (!d) {
+      mode.textContent = 'Pomodoro'; time.textContent = '--:--'; task.textContent = 'Sin conexión con la PC';
+      stats.textContent = ''; beads.innerHTML = ''; ring.setAttribute('stroke-dashoffset', C); goIcon.innerHTML = PLAY; return;
+    }
     const left = Math.max(0, d.left - (d.running ? Date.now() - at : 0)), s = Math.ceil(left / 1000);
     time.textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60);
-    lbl.textContent = d.label + (d.mode === 'work' ? ' · bloque ' + d.block + ' de ' + d.every : '');
-    task.textContent = d.task || '';
-    stats.textContent = d.focus + ' de foco · ' + d.blocks + ' bloques hoy';
-    go.textContent = d.running ? 'Pausar' : (d.left < d.total ? 'Seguir' : 'Arrancar');
-    document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.m === d.mode));
+    ring.setAttribute('stroke-dashoffset', (C * (1 - Math.min(1, left / d.total))).toFixed(1));
+    mode.textContent = d.label;
+    const done = d.mode === 'long' ? d.every : d.block - 1;
+    beads.innerHTML = Array.from({ length: d.every }, (_, i) => `<span class="bead${i < done ? ' on' : ''}"></span>`).join('');
+    task.textContent = d.task || (d.mode === 'work' ? 'Bloque ' + d.block + ' de ' + d.every : 'Respirá un poco');
+    stats.textContent = d.focus + ' · ' + d.blocks + ' hoy';
+    goIcon.innerHTML = d.running ? PAUSE : PLAY;
+    document.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.m === d.mode));
   }
   setInterval(draw, 250);
 </script>
