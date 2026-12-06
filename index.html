@@ -84,8 +84,8 @@ h2{font:700 24px/1.1 Archivo,sans-serif;margin:0 0 6px}
 <body data-mode="work">
 <section class="band top">
   <div class="wrap">
-    <h1>Pomodoro log<span class="ver">v1.3.1</span></h1>
-    <p class="sub">Trabajo → descanso automático → cada 3 bloques, descanso largo.</p>
+    <h1>Pomodoro log<span class="ver">v1.4.0</span></h1>
+    <p class="sub">Trabajo → break corto automático → cada 3 bloques, break largo.</p>
     <div class="hero">
       <div class="dial">
         <svg viewBox="0 0 300 300" aria-hidden="true">
@@ -102,8 +102,8 @@ h2{font:700 24px/1.1 Archivo,sans-serif;margin:0 0 6px}
       <div class="side">
         <div class="tabs" role="group" aria-label="Modo">
           <button class="tab" data-m="work" aria-pressed="true">Trabajo</button>
-          <button class="tab" data-m="short" aria-pressed="false">Descanso</button>
-          <button class="tab" data-m="long" aria-pressed="false">Descanso largo</button>
+          <button class="tab" data-m="short" aria-pressed="false">Break corto</button>
+          <button class="tab" data-m="long" aria-pressed="false">Break largo</button>
         </div>
         <div>
           <label for="task">¿En qué estás trabajando?</label>
@@ -117,7 +117,7 @@ h2{font:700 24px/1.1 Archivo,sans-serif;margin:0 0 6px}
         <div class="stats">
           <div><b id="sFocus">0 min</b><span>de foco hoy</span></div>
           <div><b id="sBlocks">0</b><span>bloques hoy</span></div>
-          <div><b id="sBreak">0 min</b><span>de descanso</span></div>
+          <div><b id="sBreak">0 min</b><span>de break</span></div>
         </div>
       </div>
     </div>
@@ -140,9 +140,9 @@ h2{font:700 24px/1.1 Archivo,sans-serif;margin:0 0 6px}
       <div class="card">
         <h2>Ajustes</h2>
         <div class="f"><label for="cWork">Trabajo (min)</label><input type="number" id="cWork" min="1" max="180"></div>
-        <div class="f"><label for="cShort">Descanso corto (min)</label><input type="number" id="cShort" min="1" max="60"></div>
-        <div class="f"><label for="cLong">Descanso largo (min)</label><input type="number" id="cLong" min="1" max="90"></div>
-        <div class="f"><label for="cEvery">Largo cada N bloques</label><input type="number" id="cEvery" min="1" max="12"></div>
+        <div class="f"><label for="cShort">Break corto (min)</label><input type="number" id="cShort" min="1" max="60"></div>
+        <div class="f"><label for="cLong">Break largo (min)</label><input type="number" id="cLong" min="1" max="90"></div>
+        <div class="f"><label for="cEvery">Break largo cada N bloques</label><input type="number" id="cEvery" min="1" max="12"></div>
         <label class="chk"><input type="checkbox" id="cAuto"> Arrancar el siguiente bloque solo</label>
         <label class="chk"><input type="checkbox" id="cSound"> Sonido al terminar</label>
       </div>
@@ -169,7 +169,7 @@ h2{font:700 24px/1.1 Archivo,sans-serif;margin:0 0 6px}
 <script>
 {
 const $=id=>document.getElementById(id);
-const NAMES={work:'Trabajo',short:'Descanso',long:'Descanso largo'};
+const NAMES={work:'Trabajo',short:'Break corto',long:'Break largo'};
 const C=741.4;
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let cfg=Object.assign({work:25,short:5,long:15,every:3,auto:true,sound:true},store.get('pomo.cfg',{}));
@@ -254,7 +254,7 @@ function render(){
   $('sBlocks').textContent=w.length;
   $('sBreak').textContent=minTxt(td.filter(e=>e.type!=='work').reduce((a,e)=>a+e.mins,0));
   const list=(showAll?log:td).slice().reverse();
-  $('log').innerHTML=list.length?list.map(e=>`<li><span class="dot ${e.type}"></span><span class="when">${showAll?esc(dayKey(e.start).slice(5))+' ':''}${hm(e.start)}–${hm(e.end)}</span><span class="what">${esc(e.label)}</span><span class="dur">${esc(e.mins)} min</span><button class="del" data-id="${e.id}" aria-label="Borrar">×</button></li>`).join('')
+  $('log').innerHTML=list.length?list.map(e=>`<li><span class="dot ${e.type}"></span><span class="when">${showAll?esc(dayKey(e.start).slice(5))+' ':''}${hm(e.start)}–${hm(e.end)}</span><span class="what">${esc(e.type==='work'?e.label:NAMES[e.type])}</span><span class="dur">${esc(e.mins)} min</span><button class="del" data-id="${e.id}" aria-label="Borrar">×</button></li>`).join('')
     :'<li class="empty" style="display:block">Todavía nada. Arrancá un bloque y aparece acá.</li>';
   ['work','short','long','every'].forEach(k=>{const i=$('c'+k[0].toUpperCase()+k.slice(1));if(i!==document.activeElement)i.value=cfg[k]});
   $('cAuto').checked=cfg.auto;$('cSound').checked=cfg.sound;
@@ -285,7 +285,7 @@ function splitCsv(line){const out=[];let cur='',q=false;for(let i=0;i<line.lengt
 function parseTime(date,t){const m=/(\d{1,2}):(\d{2})/.exec(t);const d=/(\d{4})-(\d{1,2})-(\d{1,2})/.exec(date);if(!m||!d)return NaN;
   let h=+m[1];const low=t.toLowerCase().replace(/[\s.]/g,'');if(/pm$/.test(low)&&h<12)h+=12;if(/am$/.test(low)&&h===12)h=0;
   return new Date(+d[1],+d[2]-1,+d[3],h,+m[2]).getTime()}
-const TYPES={'trabajo':'work','descanso':'short','descanso largo':'long'};
+const TYPES={'trabajo':'work','break corto':'short','break largo':'long','descanso':'short','descanso largo':'long'}; // older CSVs say descanso
 $('iAdd').onclick=()=>{let added=0,skipped=0,bad=0;
   $('iCsv').value.split(/\r?\n/).forEach(line=>{if(!line.trim()||/^fecha,/i.test(line.trim()))return;
     const [fecha,ini,fin,tipo,mins,...rest]=splitCsv(line);const type=TYPES[(tipo||'').toLowerCase()];

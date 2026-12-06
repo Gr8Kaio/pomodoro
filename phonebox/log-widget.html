@@ -31,13 +31,14 @@
 <div class="stats">
   <div><b id="sFocus">0 min</b><span>de foco</span></div>
   <div><b id="sBlocks">0</b><span>bloques</span></div>
-  <div><b id="sBreaks">0 min</b><span>de descanso</span></div>
+  <div><b id="sBreaks">0 min</b><span>de break</span></div>
 </div>
 <div class="strip" id="strip"></div>
 <ul id="list"></ul>
 <div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg><div id="msg"></div></div>
 <script>
   // Today's Pomodoro log (pushed as "pomodoro" by phonebox/bridge.pyw, with the page's log and the blocks done from the phone).
+  const NAMES = { short: 'Break corto', long: 'Break largo' }; // older blocks say Descanso
   const hm = (t) => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const minTxt = (m) => m >= 60 ? Math.floor(m / 60) + ' h ' + Math.round(m % 60) + ' min' : Math.round(m) + ' min';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -54,6 +55,6 @@
     document.body.classList.toggle('none', !log.length);
     msg.innerHTML = d ? 'Todavía nada hoy.<br>Arrancá un bloque y aparece acá.' : 'Sin conexión con la PC';
     list.innerHTML = log.map((e) => `<li class="${e.type === 'work' ? '' : 'brk'}"><span class="dot ${esc(e.type)}"></span>` +
-      `<span class="when">${hm(e.start)}–${hm(e.end)}</span><span class="what">${esc(e.label)}</span><span class="dur">${esc(e.mins)} min</span></li>`).join('');
+      `<span class="when">${hm(e.start)}–${hm(e.end)}</span><span class="what">${esc(e.type === 'work' ? e.label : NAMES[e.type])}</span><span class="dur">${esc(e.mins)} min</span></li>`).join('');
   });
 </script>

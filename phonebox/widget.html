@@ -24,9 +24,9 @@
   .stats { margin-top: 1cqh; max-width: 62%; overflow: hidden; text-overflow: ellipsis; font-size: 5.4cqh; opacity: .7; white-space: nowrap; }
   body.paused .time { animation: blink 1.6s ease-in-out infinite; }
   @keyframes blink { 50% { opacity: .45; } }
-  .seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: .8vmin; border-radius: 99px; background: rgba(0,0,0,.2); }
-  .seg button { font: 600 3.7vmin system-ui, sans-serif; color: rgba(255,255,255,.8); background: none; border: 0; border-radius: 99px;
-    padding: 2vmin 0; }
+  .seg { display: grid; grid-template-columns: auto auto auto; padding: .8vmin; border-radius: 99px; background: rgba(0,0,0,.2); }
+  .seg button { font: 600 3.5vmin/1.15 system-ui, sans-serif; white-space: nowrap; color: rgba(255,255,255,.8); background: none; border: 0; border-radius: 99px;
+    padding: 2vmin 2.2vmin; }
   .seg button.on { background: #fff; color: var(--b); box-shadow: 0 .5vmin 1.5vmin rgba(0,0,0,.2); }
   .ctl { display: flex; align-items: center; justify-content: center; gap: 6vmin; }
   .ctl button { display: grid; place-items: center; border: 0; border-radius: 50%; color: #fff; background: rgba(0,0,0,.22);
@@ -39,9 +39,10 @@
   .info { grid-area: info; display: none; }
   @media (min-aspect-ratio: 13/10) { /* a wide tile: dial on the left, the rest on the right */
     body { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto auto;
-      grid-template-areas: "dial head" "dial info" "dial ." "dial seg" "dial ctl"; column-gap: 6vmin; }
+      grid-template-areas: "dial head" "dial info" "dial ." "dial ctl" "seg seg"; column-gap: 6vmin; }
     .dial { height: auto; width: 100%; max-height: 100%; align-self: center; }
-    .mode { font-size: 7vmin; }
+    .mode { font-size: 6.4vmin; white-space: normal; line-height: 1.1; }
+    .head { align-items: flex-start; }
     .info { display: grid; gap: 1.6vmin; }
     .itask { font-size: 4.6vmin; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .itask.none { opacity: .6; font-weight: 500; }
@@ -80,7 +81,7 @@
   </svg>
   <div class="read"><div class="time" id="time">--:--</div><div class="task" id="task"></div><div class="stats" id="stats"></div></div>
 </div>
-<div class="seg"><button data-c="4" data-m="work">Trabajo</button><button data-c="5" data-m="short">Descanso</button><button data-c="6" data-m="long">Largo</button></div>
+<div class="seg"><button data-c="4" data-m="work">Trabajo</button><button data-c="5" data-m="short">Break corto</button><button data-c="6" data-m="long">Break largo</button></div>
 <div class="ctl">
   <button data-c="3" aria-label="Reiniciar"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
   <button class="go" data-c="1" aria-label="Arrancar o pausar"><svg viewBox="0 0 24 24" id="goIcon"></svg></button>
@@ -104,8 +105,8 @@
   phonebox.on('push', (p) => { const it = p && p.pomodoro; d = it ? (it.data || it) : null; at = it && it.at || Date.now(); draw(); if (document.body.classList.contains('cfg')) rowsDraw(); });
   document.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => phonebox.run('pomo', Number(b.dataset.c)));
   // settings: the relay takes 1000 + work minutes, 2000 + break, 3000 + long break, 4000 + blocks before the long one
-  const SET = [['work', 'Trabajo', 1000, 180, 'min'], ['short', 'Descanso', 2000, 60, 'min'], ['long', 'Descanso largo', 3000, 90, 'min'],
-    ['every', 'Largo cada', 4000, 12, 'bloq.']];
+  const SET = [['work', 'Trabajo', 1000, 180, 'min'], ['short', 'Break corto', 2000, 60, 'min'], ['long', 'Break largo', 3000, 90, 'min'],
+    ['every', 'Break largo cada', 4000, 12, 'bloques']];
   let mine = null, sentAt = 0; // what this phone just set, shown until the relay confirms it
   const cfgNow = () => Object.assign({}, d && d.cfg, Date.now() - sentAt < 3000 ? mine : null);
   function rowsDraw() {

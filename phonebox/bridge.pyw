@@ -22,7 +22,7 @@ PORT = 8790
 PHONEBOX = 'http://127.0.0.1:8765/api/push/pomodoro?ttl=30'  # gone 30 s after the relay stops
 STATE = os.path.join(os.environ.get('LOCALAPPDATA', '.'), 'pomodoro-bridge.json')
 ORIGINS = {'https://gr8kaio.github.io', 'null'}  # 'null' = the page opened from disk
-NAMES = {'work': 'Trabajo', 'short': 'Descanso', 'long': 'Descanso largo'}
+NAMES = {'work': 'Trabajo', 'short': 'Break corto', 'long': 'Break largo'}
 LIMITS = {'work': 180, 'short': 60, 'long': 90, 'every': 12}  # the page's input limits
 
 
