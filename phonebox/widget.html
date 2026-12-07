@@ -102,7 +102,19 @@
     return `<line x1="${150 + r1 * Math.sin(a)}" y1="${150 - r1 * Math.cos(a)}" x2="${150 + r2 * Math.sin(a)}" y2="${150 - r2 * Math.cos(a)}"
       stroke="rgba(255,255,255,${big ? .85 : .4})" stroke-width="${big ? 3 : 1.5}" stroke-linecap="round"/>`;
   }).join('');
-  phonebox.on('push', (p) => { const it = p && p.pomodoro; d = it ? (it.data || it) : null; at = it && it.at || Date.now(); draw(); if (document.body.classList.contains('cfg')) rowsDraw(); });
+  // beep when a block runs out on its own (mode changes while the old one was within 3 s of 0), not on taps
+  let actx = null;
+  const unlock = () => { try { actx = actx || new AudioContext(); actx.resume(); } catch (e) {} };
+  document.addEventListener('pointerdown', unlock);
+  function beep() {
+    unlock(); if (!actx) return;
+    [0, .25, .5].forEach((t) => { const o = actx.createOscillator(), g = actx.createGain(), s = actx.currentTime + t;
+      o.frequency.value = 880; g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(.5, s + .02);
+      g.gain.exponentialRampToValueAtTime(.0001, s + .2); o.connect(g).connect(actx.destination); o.start(s); o.stop(s + .22); });
+  }
+  phonebox.on('push', (p) => { const it = p && p.pomodoro, nd = it ? (it.data || it) : null;
+    if (d && nd && d.running && nd.mode !== d.mode && d.left - (Date.now() - at) < 3000) beep();
+    d = nd; at = it && it.at || Date.now(); draw(); if (document.body.classList.contains('cfg')) rowsDraw(); });
   document.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => phonebox.run('pomo', Number(b.dataset.c)));
   // settings: the relay takes 1000 + work minutes, 2000 + break, 3000 + long break, 4000 + blocks before the long one
   const SET = [['work', 'Trabajo', 1000, 180, 'min'], ['short', 'Break corto', 2000, 60, 'min'], ['long', 'Break largo', 3000, 90, 'min'],
