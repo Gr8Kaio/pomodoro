@@ -69,7 +69,7 @@ class Timer:
             self.seq += 1
             self.log.append({'seq': self.seq, 'id': t + random.random(), 'type': st['mode'], 'start': t - elapsed, 'end': t,
                              'mins': round(elapsed / 6000) / 10,
-                             'label': (st['task'] or 'Sin etiqueta') if st['mode'] == 'work' else NAMES[st['mode']]})
+                             'label': (st['task'] or self.last_label()) if st['mode'] == 'work' else NAMES[st['mode']]})
         if st['mode'] == 'work':
             st['count'] += 1
             nxt = 'long' if st['count'] % self.cfg['every'] == 0 else 'short'
@@ -81,6 +81,11 @@ class Timer:
         self.set_mode(nxt)
         if auto and self.cfg['auto'] and was:
             self.start(t)
+
+    def last_label(self):
+        # with no task typed on the PC, a block started from the phone reuses the latest real label
+        work = [e for e in self.today['log'] + self.log if e['type'] == 'work' and e['label'] not in ('', 'Sin etiqueta')]
+        return max(work, key=lambda e: e['start'] or 0)['label'] if work else 'Sin etiqueta'
 
     def tick(self, t):
         if self.st['running'] and t >= self.st['endAt']:

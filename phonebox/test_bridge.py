@@ -53,4 +53,10 @@ t.command(1030, 0); t.command(2010, 0); t.command(4999, 0)
 assert t.cfg['work'] == 30 and t.cfg['short'] == 10 and t.cfg['every'] == 12 and t.st['remaining'] == 30 * M
 assert t.sync({'cfg': {'work': 25}})['cfg']['work'] == 30
 assert t.phone(0)['cfg'] == {'work': 30, 'short': 10, 'long': 15, 'every': 12}
+
+# no task typed: a work block takes the latest real label, else 'Sin etiqueta'
+t.sync({'task': ''}); t.command(4, 0); t.command(1, 0); t.command(2, 25 * M)
+assert t.log[-1]['label'] == 'a'
+e = b.Timer(); e.command(1, 0); e.command(2, 25 * M)
+assert e.log[-1]['label'] == 'Sin etiqueta'
 print('ok')
