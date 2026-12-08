@@ -84,7 +84,7 @@ h2{font:700 24px/1.1 Archivo,sans-serif;margin:0 0 6px}
 <body data-mode="work">
 <section class="band top">
   <div class="wrap">
-    <h1>Pomodoro log<span class="ver">v1.4.1</span></h1>
+    <h1>Pomodoro log<span class="ver">v1.5.0</span></h1>
     <p class="sub">Trabajo → break corto automático → cada 3 bloques, break largo.</p>
     <div class="hero">
       <div class="dial">
@@ -254,7 +254,7 @@ function render(){
   $('sBlocks').textContent=w.length;
   $('sBreak').textContent=minTxt(td.filter(e=>e.type!=='work').reduce((a,e)=>a+e.mins,0));
   const list=(showAll?log:td).slice().reverse();
-  $('log').innerHTML=list.length?list.map(e=>`<li><span class="dot ${e.type}"></span><span class="when">${showAll?esc(dayKey(e.start).slice(5))+' ':''}${hm(e.start)}–${hm(e.end)}</span><span class="what">${esc(e.type==='work'?e.label:NAMES[e.type])}</span><span class="dur">${esc(e.mins)} min</span><button class="del" data-id="${e.id}" aria-label="Borrar">×</button></li>`).join('')
+  $('log').innerHTML=list.length?list.map(e=>`<li><span class="dot ${e.type}"></span><span class="when">${showAll?esc(dayKey(e.start).slice(5))+' ':''}${hm(e.start)}–${hm(e.end)}</span>${e.type==='work'?`<span class="what" data-id="${e.id}" title="Tocá para editar" style="cursor:pointer">${esc(e.label)}</span>`:`<span class="what">${NAMES[e.type]}</span>`}<span class="dur">${esc(e.mins)} min</span><button class="del" data-id="${e.id}" aria-label="Borrar">×</button></li>`).join('')
     :'<li class="empty" style="display:block">Todavía nada. Arrancá un bloque y aparece acá.</li>';
   ['work','short','long','every'].forEach(k=>{const i=$('c'+k[0].toUpperCase()+k.slice(1));if(i!==document.activeElement)i.value=cfg[k]});
   $('cAuto').checked=cfg.auto;$('cSound').checked=cfg.sound;
@@ -267,7 +267,9 @@ $('reset').onclick=()=>act(3);
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>act({work:4,short:5,long:6}[b.dataset.m]));
 $('task').value=st.task;
 $('task').oninput=e=>{st.task=e.target.value;save()};
-$('log').onclick=e=>{const b=e.target.closest('.del');if(!b)return;log=log.filter(x=>String(x.id)!==b.dataset.id);save();render()};
+$('log').onclick=e=>{const w=e.target.closest('.what[data-id]');if(w){const x=log.find(x=>String(x.id)===w.dataset.id),v=prompt('Qué hiciste',x.label==='Sin etiqueta'?'':x.label);
+    if(v!==null){x.label=v.trim()||'Sin etiqueta';save();render()}return}
+  const b=e.target.closest('.del');if(!b)return;log=log.filter(x=>String(x.id)!==b.dataset.id);save();render()};
 ['work','short','long','every'].forEach(k=>{$('c'+k[0].toUpperCase()+k.slice(1)).onchange=e=>{const v=Math.max(1,Math.round(+e.target.value||1));cfg[k]=v;
   if(k!=='every'&&st.mode===k&&!st.running&&st.remaining>=0)st.remaining=dur(k);cfgEdit=true;save();render()}});
 $('cAuto').onchange=e=>{cfg.auto=e.target.checked;cfgEdit=true;save()};
